@@ -497,10 +497,10 @@ database: **88 rows across 15 tables, checksums matched, 14 ms, rolled back.** T
 only thing that survives is an audit row, so the drill is safe on a schedule.
 
 `db:runs` is that audit trail: every dump, restore and drill with its row count,
-byte size and outcome. It currently holds nine rows, including a failed drill that
-was caught before it could run unattended — the sequence reset assumed every table
-had an `id` column, and `article_editors` and `app_secrets` do not. That failure is
-the argument for having a drill at all.
+byte size and outcome. It already holds a failed drill that was caught before it
+could run unattended — the sequence reset assumed every table had an `id` column,
+and `article_editors` and `app_secrets` do not. That failure is the argument for
+having a drill at all.
 
 `db/schema.sql` is the other half of disaster recovery, because a dump restores
 rows but cannot rebuild a table, a policy or a function. It is generated from the
