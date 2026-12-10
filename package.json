@@ -1,6 +1,6 @@
 {
   "name": "vintage-searcher",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0-rc.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,7 +11,12 @@
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "RSI_OFFLINE=1 node --test \"tests/unit/*.test.mjs\"",
     "test:e2e": "playwright test",
-    "mcp": "node mcp-server/index.mjs"
+    "mcp": "node mcp-server/index.mjs",
+    "db:backup": "node scripts/db-backup.mjs",
+    "db:drill": "node scripts/db-drill.mjs",
+    "db:restore": "node scripts/db-restore.mjs",
+    "db:runs": "node scripts/db-runs.mjs",
+    "db:schema": "node scripts/db-schema.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.5.0",

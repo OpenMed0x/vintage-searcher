@@ -3,9 +3,61 @@
 All notable changes to this project. Versions follow [semantic versioning](https://semver.org/),
 and every release is tagged `vX.Y.Z` so a deployed build can be traced to a commit.
 
-The `0.x` line was the build-out of the site; `1.0.0-rc.1` is the first release
-candidate, which means: the code is complete, the outstanding items are operator
-decisions (keys, legal entity, data licence) rather than missing features.
+The `0.x` line was the build-out of the site; `1.0.0-rc.1` was the first release
+candidate and `1.0.0-rc.2` adds the last piece of operations that was missing
+(backup, restore, drill). Both mean the same thing: the code is complete, the
+outstanding items are operator decisions (keys, legal entity, data licence, and a
+backup schedule that runs somewhere other than a laptop) rather than features.
+
+## [1.0.0-rc.2] — 2026-12-11
+
+The gap this closes was the only one where "something went wrong" meant "the data
+is gone": there was no dump, no restore path and no way to know either worked.
+
+### Added
+
+- **`npm run db:backup`** — one gzipped JSON object per dump: every row of the
+  fourteen product tables, a `counts` block, a per-table `checksums` block (md5 of
+  the canonical jsonb text of the rows), a release stamp and a timestamp, plus a
+  standard `shasum` sidecar. Written under `var/backups/` with mode `0600`.
+  `app_secrets` is excluded unless `--with-secrets` is passed, because those values
+  also live in the environment and a dump should not carry the payment secret.
+- **`npm run db:restore`** — dry run by default; `--apply --yes` to perform it.
+  Verifies the sidecar hash, refuses payloads whose counts or table list do not add
+  up (`lib/backup-format.js`), then lets the database do the work: delete
+  child-first, re-insert with `OVERRIDING SYSTEM VALUE`, reset every identity
+  sequence above the restored maximum, recompute all checksums and raise on a
+  mismatch — so a failure rolls the entire restore back.
+- **`npm run db:drill`** — the restore path against live data with the commit
+  replaced by a deliberate `raise`. 88 rows / 15 tables, checksums matched, 14 ms,
+  rolled back. Safe to schedule; leaves one audit row.
+- **`backup_runs`** — audit table for every dump, restore and drill, including
+  failures, read back with `npm run db:runs`. Deliberately outside the dump so a
+  restore cannot erase its own record.
+- **`db/schema.sql`, generated** — 16 tables, every constraint, index, RLS flag,
+  policy, table grant and 31 function bodies with their `REVOKE`/`GRANT`.
+  `npm run db:schema` regenerates it, `--check` fails on drift, and `--verify`
+  replays it into a throwaway schema and counts what survived (16 tables,
+  31 functions) before dropping it.
+- **`db/migrations/2026-12-11-backup-and-drill.sql`** and `db/README.md` — the DDL
+  as history, and an explicit list of what the snapshot does *not* capture.
+
+### Security
+
+- The four internal helpers (`_backup_tables`, `_backup_checksums`,
+  `_backup_payload`, `_backup_restore`) are `REVOKE`d from `public`, `anon` and
+  `authenticated`. PostgreSQL grants `EXECUTE` to `PUBLIC` by default, so without
+  that line the function that deletes every row would have been reachable with the
+  publishable key. A unit test asserts the grant never comes back.
+- No new HTTP endpoint. The dumps run over the existing secret-gated RPC surface,
+  so there is no new URL that exports the database.
+
+### Verified
+
+- Unit tests 98 → 111 (payload validation, naming, sidecar format, schema-snapshot
+  and script invariants). Lint 0/0, E2E unchanged at 104/104.
+- Live drill and a live restore against the production database: 86 rows restored,
+  checksums matched, sequences realigned.
 
 ## [1.0.0-rc.1] — 2026-12-11
 

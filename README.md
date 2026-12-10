@@ -1,7 +1,8 @@
 # Vintage Searcher
 
-**Version 1.0.0-rc.1** — release candidate: the code is complete, the outstanding
-items are operator decisions (payment keys, mail keys, legal entity, data licence).
+**Version 1.0.0-rc.2** — release candidate: the code is complete, the outstanding
+items are operator decisions (payment keys, mail keys, legal entity, data licence,
+and a backup schedule that runs somewhere other than this laptop).
 `CHANGELOG.md` records what each tag contains, and `lib/version.js` is checked
 against `package.json` by a unit test so the badge, the error rows and the git tag
 cannot drift apart.
@@ -36,6 +37,7 @@ can supply, and what is knowingly still missing.
 | PWA | Manifest, service worker, offline fallback, installable |
 | Locales | Six locales with an identical 90-key catalogue |
 | Hardening | RLS on every table, Redis-capable rate limiting, CSP and noindex on staff routes, local imagery |
+| Backup and restore | `db:backup` / `db:restore` / `db:drill` / `db:schema`, md5-checked per table, with a restore that rolls itself back to prove it works |
 
 ### Not live yet
 
@@ -449,10 +451,80 @@ a grouped table:
 - The release stamped on each row comes from `lib/version.js`, so "did it start
   with this deploy" is answerable without cross-referencing commit dates.
 
-Two honest limits: only failures that reach the error boundary are captured — an
-uncaught exception inside a server route never gets here — and there is still no
-database backup policy, so this tells you what broke, not how to restore data that
-was lost with it.
+One honest limit: only failures that reach the error boundary are captured — an
+uncaught exception inside a server route never gets here. What the log cannot do
+is give back data that was lost with the failure; that is the job of the backup
+command below.
+
+## Backups, restore and restore drills
+
+The database holds every account, cellar, tasting note, article and membership
+row, and until 1.0.0-rc.2 nothing could put it back. There are now four commands
+and one generated file, all of them exercised against the live database before
+this line was written.
+
+```bash
+npm run db:backup                 # dump → var/backups/*.json.gz + .sha256
+npm run db:restore -- <dump>      # dry run: reports what would change
+npm run db:restore -- <dump> --apply --yes
+npm run db:drill                  # restore for real, verify, roll back
+npm run db:runs                   # the audit trail
+npm run db:schema                 # regenerate db/schema.sql from the catalog
+npm run db:schema -- --verify      # replay that SQL into a throwaway schema
+```
+
+A dump is one gzipped JSON object: every row of fourteen tables, a per-table
+`counts` block, a per-table `checksums` block, a release stamp and the time it was
+taken. A `.sha256` sidecar in standard `shasum` format sits next to it, so the file
+can be verified by `shasum -c` without any of this code.
+
+What makes the restore path trustworthy is that the database verifies itself
+rather than reporting success. Restoring:
+
+1. deletes rows child-first, so no foreign key is ever pointing at a row being removed;
+2. re-inserts with `OVERRIDING SYSTEM VALUE`, because the ids are `GENERATED ALWAYS`
+   and a dump that loses its primary keys is not a restore;
+3. resets every identity sequence above the restored maximum, or the next organic
+   insert collides with a replayed id;
+4. recomputes the md5 of every table over the canonical jsonb text of its rows and
+   compares it with the dump — a mismatch raises, and the whole restore rolls back
+   inside its exception block.
+
+`db:drill` is the same code path with the last step replaced by a deliberate
+`raise`: it takes a live dump, wipes all fifteen tables, replays them, compares
+all fifteen checksums, and then throws the subtransaction away. Measured on this
+database: **88 rows across 15 tables, checksums matched, 14 ms, rolled back.** The
+only thing that survives is an audit row, so the drill is safe on a schedule.
+
+`db:runs` is that audit trail: every dump, restore and drill with its row count,
+byte size and outcome. It currently holds nine rows, including a failed drill that
+was caught before it could run unattended — the sequence reset assumed every table
+had an `id` column, and `article_editors` and `app_secrets` do not. That failure is
+the argument for having a drill at all.
+
+`db/schema.sql` is the other half of disaster recovery, because a dump restores
+rows but cannot rebuild a table, a policy or a function. It is generated from the
+live catalog — 16 tables, every constraint, index, RLS flag, policy, table grant
+and 31 function bodies, each with its `REVOKE`/`GRANT` — and `db:schema --verify`
+replays it into a scratch schema and counts what comes back before dropping it
+(16 tables, 31 functions, clean). `db/README.md` documents what it does not capture.
+
+Honest limits, because a backup you have not thought about is worse than none:
+
+- **Nothing runs on a schedule yet.** The commands are correct; running them nightly
+  and copying the file off this machine is an operator decision, and until it is
+  made the realistic recovery point is "the last time someone typed `db:backup`".
+- **No point-in-time recovery.** The platform gives no WAL access, so the recovery
+  granularity is one dump, not one second.
+- **`app_secrets` is excluded by default** (`--with-secrets` to include it): those
+  values live in the environment too, and a dump pasted into a support thread
+  should not hand over the Stripe webhook secret. A rebuild re-seeds them.
+- **Restoring rewrites every table.** It locks them for the duration and it is not
+  an incremental merge — a restore is "make it look like this file". On a database
+  this size that is milliseconds; on a big one it is downtime.
+- **The dump travels over the same RPC surface as the site.** Today it is 13.9 kB;
+  at tens of megabytes that stops being the right pipe and a `pg_dump` from a host
+  with a direct connection would be.
 
 ## Getting started
 
@@ -467,10 +539,12 @@ Open [http://localhost:3000](http://localhost:3000).
 npm run build     # production build
 npm run start     # serve the production build
 npm run lint      # ESLint
-npm run test:unit # node:test - 98 tests
+npm run test:unit # node:test - 111 tests
 npm run test:e2e  # Playwright - 104 tests
 npm test          # both suites
 npm run mcp       # stdio MCP server
+npm run db:backup # dump the database (needs RSI_ADMIN_SECRET)
+npm run db:drill  # prove the restore path, then roll it back
 ```
 
 The production build must be restarted after a rebuild: an old server keeps
@@ -513,7 +587,7 @@ client component.
 | Gate | Tool | What it covers |
 |---|---|---|
 | Lint | ESLint (next/core-web-vitals) | 0 errors, 0 warnings |
-| Unit | `node:test` | 98 tests: search filtering/sorting, rate limiter (memory + Redis fallback), wine-name formatting, sommelier context, billing/email guards, RSI genome, gate, sampling and evaluation-set coverage, error fingerprinting, version parity, i18n key parity |
+| Unit | `node:test` | 111 tests: search filtering/sorting, rate limiter (memory + Redis fallback), wine-name formatting, sommelier context, billing/email guards, RSI genome, gate, sampling and evaluation-set coverage, error fingerprinting, backup payload validation and sidecar format, schema-snapshot and script invariants, version parity, i18n key parity |
 | E2E | Playwright | 104 tests in 11 files: navigation, search & URL state, wine detail, auth gates, a11y invariants, image containment, PWA, headers, APIs, moderation, RSI, hardening, error-log access |
 | CI | GitHub Actions | lint → unit → build, then E2E against the production build |
 
@@ -617,9 +691,10 @@ Ordered by what actually blocks revenue first.
 7. ~~Larger RSI evaluation set~~ — done in 1.0.0-rc.1: 41 cases, so a deep run can
    resolve the 3-point margin. What remains is evidence: the next deep run on the
    larger set, and possibly a stronger judge model if the local one stays noisy.
-8. Database backup and restore. Error tracking now exists (grouped, fingerprint
-   deduplicated, release-stamped), but knowing what broke does not restore what
-   was lost — there is still no dump schedule and no tested restore path.
+8. ~~Database backup and restore~~ — done in 1.0.0-rc.2: dump, restore, a
+   self-rolling-back drill, an audit trail and a generated schema snapshot. What
+   remains is not code: run `db:backup` and `db:drill` nightly from somewhere other
+   than the machine the site runs on, and keep the dumps off that disk.
 
 **Nice to have**
 
@@ -664,6 +739,13 @@ components/                Header, footer, auth, cellar, notes, studio, sommelie
 hooks/useProfile.js        Membership tier + profile state
 mcp-server/index.mjs       stdio MCP server exposing the site's data and tools
 scripts/import-wines.mjs   CSV → data/imported-wines.mjs
+scripts/db-backup.mjs      Dump → var/backups/*.json.gz + sha256
+scripts/db-restore.mjs     Verified restore, dry run by default
+scripts/db-drill.mjs       Restore for real, verify, roll back
+scripts/db-runs.mjs        The backup audit trail
+scripts/db-schema.mjs      Regenerate or --check/--verify db/schema.sql
+db/schema.sql              Schema generated from the live catalog
+db/migrations/             Applied DDL, as history
 data/imported-wines.mjs    Imported bottles (empty by default)
 public/images/wines/       Local imagery and credits
 lib/
@@ -686,6 +768,7 @@ lib/
   locale.js                Locale cookie helper
   rate-limit.js            Fixed-window limiter, memory or Upstash
   display.js               Wine title formatting (no duplicated producer names)
+  backup-format.js         Backup file contract: naming, validation, sidecars
   feed.js                  RSS / sitemap article source
   error-store.js           Failure fingerprinting and the grouped error table
   version.js               Release number, kept equal to package.json by a test
