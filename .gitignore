@@ -31,7 +31,11 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # env files (can opt-in for committing if needed)
+# `.env*` on its own swallows the template too, which is how the project ended up
+# with no committed example at all. The template holds placeholders only, so it is
+# allowed back in; everything else under .env* stays out.
 .env*
+!.env.example
 
 # vercel
 .vercel
