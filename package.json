@@ -2,18 +2,28 @@
   "name": "vintage-searcher",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "RSI_OFFLINE=1 node --test \"tests/unit/*.test.mjs\"",
+    "test:e2e": "playwright test",
+    "mcp": "node mcp-server/index.mjs"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
+    "@tencent-ai/workbuddy-cloud-sdk": "^0.1.4-dev.7a7e653.202612091055",
     "next": "16.3.5",
+    "next-intl": "^4.14.6",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",

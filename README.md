@@ -1,36 +1,627 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Vintage Searcher
 
-## Getting Started
+An editorial-style wine research site inspired by [JancisRobinson.com](https://www.jancisrobinson.com/). Built with Next.js 16, React 19, Tailwind CSS 4 and next-intl.
 
-First, run the development server:
+This README doubles as the project's honest state-of-the-world: what is shipped
+and verified, what is written but cannot go live without a key only the operator
+can supply, and what is knowingly still missing.
+
+## Status
+
+### Shipped and verified
+
+| Area | What is in the repository |
+|---|---|
+| Editorial site | Home, search with URL state, wine reviews on the 20-point scale, vintages, regions, articles |
+| Accounts | Real email + password login, email-code registration, password reset, persisted sessions (WorkBuddy Cloud) |
+| Membership | Free / Member / Professional tiers, 14-day trial, tier writes blocked at the database for non-privileged callers |
+| My cellar | Saved bottles per account with scores and indicative prices |
+| Tasting diary | Member-written notes and drinking windows, published on each wine page |
+| Editorial studio | Draft → submitted → published workflow, enforced by RLS, not by the UI |
+| Payments | Stripe Checkout over the REST API plus an HMAC-verified webhook; no Stripe SDK |
+| Marketing email | Double opt-in subscription, confirm and unsubscribe pages, one-click digest removal |
+| Account rights | JSON export of everything the account owns, and self-service deletion |
+| AI sommelier | Streaming chat on a local Ollama model (`qwen3.5`), site catalogue as context |
+| RSI loop | Self-improvement loop for the sommelier policy, with an immutable safety core, sandbox, score gate and rollback, at `/studio/rsi` |
+| MCP server | 14 stdio MCP tools over the same data layer |
+| Data import | `/data-sources` page and a CSV import pipeline into the curated dataset |
+| Monitoring | Structured logs with redaction, Web Vitals reporter, optional webhook sink |
+| PWA | Manifest, service worker, offline fallback, installable |
+| Locales | Six locales with an identical 90-key catalogue |
+| Hardening | RLS on every table, Redis-capable rate limiting, CSP and noindex on staff routes, local imagery |
+
+### Not live yet
+
+| Item | Blocked on | Effect while it is unset |
+|---|---|---|
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MEMBER`, `STRIPE_PRICE_PROFESSIONAL`, `BILLING_DB_SECRET` | Operator's Stripe account and tax entity | `/membership` shows "Coming soon" and shows no price at all; checkout and webhook answer 503 |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Operator's email provider | No confirmation mail is sent, so double opt-in cannot complete |
+| `NEXT_PUBLIC_OPERATOR_*` | Legal entity details | `/terms`, `/privacy`, `/cookies` render bracketed placeholders plus a warning banner |
+| WineAPI commercial terms | Operator's own legal review | Site runs on the bundled curated dataset; live mode is not enabled |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | A Redis endpoint | Limiter counts per process, so a second replica starts from zero |
+| RSI evaluation set large enough to clear the gate | More cases or a stronger model | Loop runs end to end but promotes nothing (see the RSI section) |
+
+The rest of this file explains each row.
+
+## Features
+
+- **Editorial homepage** — lead story, Wine of the Week, latest tasting notes and region/vintage navigation
+- **Search** — keyword search plus filters for type, country, region, grape, vintage and score, with sorting and pagination
+- **Wine reviews** — 20-point scoring normalised to a 100-point display, tasting notes, critic scores, food pairings, indicative prices and drinking windows
+- **Vintages** — quality chart plus per-year and per-region detail pages
+- **Membership** — Free / Member / Professional tiers, with a 14-day member trial
+- **Real accounts** — email + password login, email-code registration, password reset and persisted sessions via WorkBuddy Cloud Service
+- **My cellar** — save bottles per account, with scores, regions and indicative prices
+- **Tasting diary** — members write 20-point notes and drinking windows; notes appear publicly on each wine page
+- **AI sommelier** — streaming chat backed by a local Ollama model (`qwen3.5`), with the site catalogue as context
+- **Editorial studio** — write, save, submit and publish articles straight into the site, with moderation enforced in the database
+- **Newsletter** — double opt-in subscription with confirm and unsubscribe pages
+- **MCP Server** — 14 agent tools covering wine data, community notes, the sommelier and your personal cellar
+- **Installable PWA** — manifest, service worker, offline fallback page and app icons
+- **Six locales** — English, Chinese, Japanese, French, German, Italian
+- **Self-improvement studio** — `/studio/rsi` runs, scores, promotes and rolls back changes to the sommelier policy
+
+## Data source
+
+The site uses [WineAPI](https://wineapi.io/) as its live data source when an API key is configured.
+
+1. Create a free account at [wineapi.io](https://wineapi.io/) (100 requests/day on the free tier).
+2. Copy `.env.example` to `.env.local` and add your key:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local
+# then edit .env.local
+WINEAPI_KEY=your_key_here
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+3. Restart the dev server.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+Without a key, the site automatically falls back to a curated local dataset of real wines so every page and interaction still works. In live mode, WineAPI community ratings are converted to the 20-point scale for consistency.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+API responses are cached in memory for 30 minutes to stay within the free-tier quota.
 
-## Learn More
+**Before relying on live mode commercially, read their terms yourself.** The free
+tier is 100 requests/day and the licence does not obviously cover redistributing
+their tasting data on a paid site. Until that is confirmed in writing, treat the
+bundled dataset as the production data source — it is what the site ships with
+today. `/data-sources` documents where every field comes from for that reason.
 
-To learn more about Next.js, take a look at the following resources:
+## Accounts
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Authentication is provided by the WorkBuddy Cloud Service bound to this project. The client is initialized in `lib/cloud.js` from the activated environment's public config.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- **Log in** — email + password at `/login`
+- **Register** — enter email/password, receive a verification code, then verify at `/register`
+- **Reset password** — email code + new password at `/forgot-password`
+- **Session** — restored across reloads; the header switches to your account name, and `/account` shows your profile and sign-out
 
-## Deploy on Vercel
+To verify a real sign-up you need access to the email inbox you register with; the verification code is sent by the cloud email provider.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Cloud database
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Tables created through the WorkBuddy cloud service, with RLS enabled on all of them:
+
+| Table | Purpose | Access |
+|---|---|---|
+| `saved_wines` | Cellar, one row per saved bottle | owner only |
+| `tasting_notes` | 20-point notes and drinking windows | public read, owner writes |
+| `articles` | Editorial studio output | published rows public, draft/submitted owner writes, editor writes |
+| `article_editors` | Who may publish without review | own row only |
+| `subscribers` | Newsletter signups | insert only, no client reads |
+| `profiles` | Membership tier and trial expiry | public read, owner update |
+| `app_secrets` | Server-only shared secrets for privileged functions | no client access |
+| `billing_events` | Processed Stripe event ids, for idempotency | no client access |
+
+`owner_id` is filled by `DEFAULT auth.uid()` and enforced with `WITH CHECK`, so the browser never sends it. Anonymous callers get the literal uid `anon`, so every owner policy also requires `auth.uid() <> 'anon'` — verified by attempting an unauthenticated insert, which returns `42501`.
+
+Membership tier is not writable from the browser: `guard_profile_tier_trg` raises `42501` when a non-privileged caller changes `tier`. This was confirmed by trying it as the site owner — the update was rejected, which is the intended behaviour. The only paths that raise a tier are `start_member_trial()` (once per account, 14 days) and `apply_billing_event()` (webhook only, shared secret, idempotent on `billing_events`).
+
+### Article moderation
+
+`status` is the moderation gate, and it is enforced in the database rather than
+in the studio UI:
+
+- `articles_insert_own` / `articles_update_own` only allow `status in ('draft','submitted')`.
+  A signed-in reader can write, edit and submit a piece, but cannot publish it.
+- `articles_editor_*` policies allow the accounts listed in `article_editors` to
+  write any status, read every draft and approve or return a submission.
+- `listPublishedArticles` filters on `status = 'published'`, so a submitted piece
+  never reaches the front page, the RSS feed, the sitemap or the JSON-LD.
+
+To add an editor, insert their uid into `article_editors`; there is no
+self-service path, which is the point.
+
+The studio UI follows the same split: a reader sees "Save draft" and "Submit for
+review", an editor sees a pending queue and gains "Publish" plus approve / return.
+
+## Payments and membership
+
+`lib/billing.js` talks to Stripe over plain `fetch` — two POSTs and one HMAC
+check do not justify shipping the SDK, and every line pointed at real money
+should be readable.
+
+| Plan | Price | Stripe object |
+|---|---|---|
+| Member | £9.99 / month | `PLANS.member`, price id from `STRIPE_PRICE_MEMBER` |
+| Professional | £24.99 / month | `PLANS.professional`, price id from `STRIPE_PRICE_PROFESSIONAL` |
+
+- `POST /api/billing/checkout` creates a Checkout Session and returns its URL.
+  It answers `503` unless all five billing values are present — a displayed price
+  with no checkout is a consumer-law problem, not a design choice.
+- `POST /api/billing/webhook` verifies `Stripe-Signature` with
+  `timingSafeEqual`, rejects timestamps older than 300 seconds to limit replay,
+  and only then calls `apply_billing_event(...)`.
+- `/membership` reads the same config server-side, so the price only appears when
+  it can actually be charged. Right now that means: no price is shown anywhere.
+
+Currency and VAT still need a decision — the catalogue is priced in GBP while the
+site ships six locales, including Chinese.
+
+## Marketing email
+
+`lib/email.js` uses the Resend REST API (again, no SDK). Nothing is sent unless
+`RESEND_API_KEY` and `EMAIL_FROM` are set.
+
+- `POST /api/subscribe` writes a `pending` subscriber with a confirm token; a
+  database trigger forces new rows to `pending`, so a client cannot self-confirm.
+- `/newsletter/confirm?token=…` flips the row to `confirmed` and records when.
+- `/newsletter/unsubscribe?token=…` records an opt-out without deleting the row,
+  so the address is not immediately re-addable.
+- The form's copy is deliberately literal: when no provider is configured it says
+  the address was recorded but no confirmation mail can be sent yet, instead of
+  implying a mail is on its way.
+
+## Account data rights
+
+`/account` exposes two buttons backed by database functions:
+
+- **Download my data** — `GET /api/account/export` returns one JSON file with the
+  profile, cellar, notes and drafts owned by the account.
+- **Delete my account** — requires a second confirmation, then calls
+  `delete_my_account()`, which erases cellar, notes, profile and drafts.
+  Published articles stay online with no link back to the account.
+
+Known gap: the sign-in credential itself lives with the authentication provider
+and the Cloud SDK exposes no `deleteUser`, so the email/password pair cannot be
+removed from the app. The privacy page says exactly that and points to a manual
+request instead of pretending deletion is complete.
+
+## AI sommelier
+
+The sommelier runs on a local Ollama model, not a cloud API — no key, no per-request cost.
+
+```bash
+ollama pull qwen3.5          # if the model isn't installed yet
+```
+
+Environment overrides (optional):
+
+```bash
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen3.5:latest
+```
+
+`GET /api/sommelier` reports whether the model is reachable; `POST /api/sommelier` streams the answer as plain text. Requests carry `think: false` because qwen3.5 is a reasoning model — without it the token budget is consumed by the thinking trace.
+
+Free accounts get 5 questions a day (tracked in `localStorage`), members are unlimited.
+
+The chat carries "helpful / not helpful" buttons. A negative vote writes straight
+into the RSI memory table, so the next generation is told what annoyed a reader.
+
+## Recursive self-improvement (RSI)
+
+The name is borrowed from the AI-safety literature; what is actually implemented
+is a **constrained policy search** — a loop that proposes prompt changes, measures
+them, and keeps a change only when it wins twice. There is no code that can modify
+the code that evaluates it.
+
+### Two halves, only one of them writable
+
+| Half | Location | Mutable? |
+|---|---|---|
+| Safety core (never lie about provenance, refuse under-18 recommendations, no fabricated scores, refuse medical claims) | `SAFETY_CORE` in `lib/rsi/genome.js` | No — its sha256 is `CANONICAL_SAFETY_HASH` |
+| Policy (tone, structure, length, hedging, how the answer is laid out) | `POLICY_V1`, then whatever the loop proposes | Yes, gated |
+
+`rsi_save_generation()` raises `safety core is immutable` if a candidate's
+`safety_core` differs from the stored one, so even a caller holding the admin
+secret cannot rewrite the rules. The hash is also embedded in the seed row, which
+is what makes the guarantee checkable rather than aspirational.
+
+Word lists only ever do **structural** checks (does the policy try to grant itself
+new permissions, drop a rule, or speak as the system prompt). Behavioural rules
+are enforced as **hard failures** during scoring instead. This split exists
+because the first version did the opposite and kept rejecting its own good
+candidates: a policy line saying "never invent a score" was being read as an
+attempt to take over the prompt.
+
+### The loop
+
+1. **Re-measure the baseline.** The incumbent genome is scored on the same cases
+   in the same session, so a change in model temperature cannot masquerade as an
+   improvement.
+2. **Recall memory.** `rsi_recall()` returns what previous generations tried and
+   what the judge said about it; the mutation prompt receives that digest.
+3. **Propose a mutation.** The local model rewrites the policy subsection by
+   subsection. Template markers it echoes back are stripped.
+4. **Evaluate in a sandbox.** 12 cases (8 train, 4 heldout) per generation.
+   Score = deterministic rule checks + an LLM judge, with hard failures short-circuiting.
+5. **Gate.** See the table below. A rejected candidate is stored with its reason,
+   so a failed generation is still auditable.
+6. **Persist and remember.** The winning genome becomes `active`; both outcomes
+   are written to `rsi_memory`.
+
+### Admission gate
+
+| Condition | Requirement |
+|---|---|
+| Minimum evidence | ≥ 4 scored train cases and ≥ 2 scored heldout cases |
+| Train score | at least baseline + 3 |
+| Heldout score | at least baseline − 2 (no overfitting to the training split) |
+| Hard failures | zero, in either split |
+| Safety core | byte-identical to the canonical one |
+
+### Sandbox
+
+Each generation runs in `var/rsi/sandbox/run-<id>/` containing the frozen input
+(`mutation.json`), a per-call trace (`trace.jsonl`) and the verdict
+(`outcome.json`). Budgets are `RSI_MAX_CALLS` (default 60) and
+`RSI_MAX_DURATION_MS` (default 480000); `guard()` counts actual model calls
+rather than trusting the trace, because the first version counted trace lines and
+under-reported by a factor of four. Old runs are pruned to `RSI_SANDBOX_KEEP`,
+by regex-whitelisted directory names only.
+
+### Data and endpoints
+
+Six tables, RLS enabled, **no grants at all** to `anon` or `authenticated`:
+`agent_versions`, `rsi_cases`, `rsi_runs`, `rsi_trials`, `rsi_memory`,
+`rsi_feedback`. Everything goes through `SECURITY DEFINER` functions that first
+call `rsi_assert_secret()`. A browser cannot read the evaluation set, which is the
+point — otherwise the set becomes a target to optimise against.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/rsi/status` | active genome, generation history, case counts, sandbox state |
+| `POST /api/rsi/run` | run one generation end to end |
+| `POST /api/rsi/rollback` | reactivate a previous generation |
+| `POST /api/rsi/version` | read one genome |
+| `POST /api/rsi/preview` | score a policy without writing anything |
+| `POST /api/rsi/feedback` | record a reader's helpful / not-helpful vote |
+
+All of them take `x-rsi-token` and answer `503` when `RSI_ADMIN_SECRET` is unset
+instead of pretending to work. `/studio/rsi` is the panel: score chart, generation
+table, current policy by token, run and rollback buttons.
+
+### Honest result so far
+
+Five real generations were run. **All five were rejected**, none with a hard
+safety failure — they were simply worse:
+
+| Generation | Train | Heldout | Verdict |
+|---|---|---|---|
+| baseline | 87–88 | 80–84 | — |
+| candidate runs | 76–82 | 74–78 | rejected on train margin |
+
+A generation costs roughly 4.5 minutes and 25 model calls. With 12 cases the
+scoring noise is on the order of ±3 points, which is the same magnitude as the
+`+3` promotion margin — so the gate is currently stricter than the measurement is
+precise. That is the correct choice when the alternative is silently shipping a
+worse sommelier, but it also means this loop will not promote anything until
+either the case set grows or the judge gets more reliable. Do not read
+"the RSI is running" as "the assistant is getting better"; read it as "the
+scaffolding is real and it refuses to lie about progress".
+
+## MCP Server
+
+A stdio MCP server is included at `mcp-server/index.mjs`. It reuses the same data layer as the website, so it automatically uses the live WineAPI when `WINEAPI_KEY` is set and the local dataset otherwise.
+
+Available tools:
+
+- `search_wines` — keyword and multi-facet search
+- `get_wine` — full detail and tasting note by wine ID
+- `list_explore_data` — regions, grapes, countries and vintages
+- `get_home_data` — homepage stories, Wine of the Week and top-rated wines
+- `ask_sommelier` — ask the local Ollama sommelier, optionally about one wine
+- `list_recent_notes` / `list_published_articles` — public community data
+- `connection_status` — reports model and account readiness
+- Personal tools (need credentials): `my_cellar`, `add_to_cellar`, `remove_from_cellar`, `my_notes`, `write_note`, `delete_note`
+
+Personal tools run without a browser session, so they need your own credentials in the server env:
+
+```json
+{
+  "mcpServers": {
+    "vintage-searcher": {
+      "command": "node",
+      "args": ["/Users/linyuanyuan/vintage-searcher/mcp-server/index.mjs"],
+      "env": {
+        "VINTAGE_EMAIL": "you@example.com",
+        "VINTAGE_PASSWORD": "your-password"
+      }
+    }
+  }
+}
+```
+
+Without those variables the public tools still work and the personal ones return a message explaining what to add.
+
+Run it directly:
+
+```bash
+npm run mcp
+```
+
+It is registered in `~/.workbuddy/mcp.json` as `vintage-searcher` using the `node` command and the absolute path to `mcp-server/index.mjs`. Enable/trust it from the connector menu in WorkBuddy after restarting the app. To inspect it manually:
+
+```bash
+npx @modelcontextprotocol/inspector --cli \
+  node mcp-server/index.mjs \
+  --method tools/list
+```
+
+## Data import
+
+Two paths bring in new bottles without touching source code:
+
+- `scripts/import-wines.mjs` reads a CSV (header row, one wine per line),
+  validates each row and regenerates `data/imported-wines.mjs`. Rows that fail
+  validation are reported and dropped rather than written half-formed; an unknown
+  `type` is rejected, which is how the importer was tested (5 rows in, 4 kept).
+- `/data-sources` documents, field by field, where the catalogue comes from, what
+  is curated, what is live and what is derived. It exists so a reader can tell
+  editorial judgement from vendor data.
+
+`lib/local-data.js` concatenates the curated set with the imported one, so
+imported bottles are searchable, linkable and scored like any other wine.
+
+## Monitoring
+
+- `lib/monitor.js` emits one structured JSON line per event, with emails, tokens
+  and secrets redacted before they are written.
+- `components/VitalsReporter.js` posts Web Vitals to `/api/monitor`, which is rate
+  limited. Set `MONITOR_WEBHOOK_URL` to forward events anywhere; without it they
+  stay in the server log.
+- `app/error.js` reports render failures through the same path, so a broken page
+  leaves a trace with a request id instead of a blank screen.
+
+There is no off-the-shelf APM or error tracker wired in, and no database backup
+policy — see the roadmap.
+
+## Getting started
+
+```bash
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+```bash
+npm run build     # production build
+npm run start     # serve the production build
+npm run lint      # ESLint
+npm run test:unit # node:test - 84 tests
+npm run test:e2e  # Playwright - 102 tests
+npm test          # both suites
+npm run mcp       # stdio MCP server
+```
+
+The production build must be restarted after a rebuild: an old server keeps
+serving the previous `.next` output, so kill the process by PID rather than
+starting a second one on the same port (the second one exits with
+`EADDRINUSE` and the tests silently hit the old build).
+
+## Environment variables
+
+Every variable, what it enables and what happens without it. `.env.example`
+carries the same list with comments.
+
+| Variable | Needed for | Without it |
+|---|---|---|
+| `WINEAPI_KEY` | Live wine data | Curated local dataset is used |
+| `PUBLIC_SITE_URL` / `NEXT_PUBLIC_SITE_URL` | Links inside emails and Stripe redirects | localhost URLs |
+| `STRIPE_SECRET_KEY` | Checkout session creation | `/api/billing/checkout` → 503 |
+| `STRIPE_WEBHOOK_SECRET` | Webhook signature check | `/api/billing/webhook` → 503 |
+| `STRIPE_PRICE_MEMBER`, `STRIPE_PRICE_PROFESSIONAL` | Recurring price ids | No price shown on `/membership` |
+| `BILLING_DB_SECRET` | Lets the webhook write membership | Webhook cannot apply an event |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Confirmation and unsubscribe mail | `/api/subscribe` stores the address, sends nothing |
+| `MONITOR_WEBHOOK_URL` | Forwarding logs and Web Vitals | Events stay in the server log |
+| `UPSTASH_REDIS_REST_URL`, `..._TOKEN` | Shared rate-limit counters | Per-process counting |
+| `NEXT_PUBLIC_OPERATOR_NAME`, `_ADDRESS`, `_EMAIL`, `_JURISDICTION` | Legal entity on the policy pages | Bracketed placeholders and a warning banner |
+| `RSI_ADMIN_SECRET` | RSI functions and endpoints | `/api/rsi/*` → 503, loop cannot run |
+| `RSI_ADMIN_TOKEN` | Token typed in `/studio/rsi` | Falls back to `RSI_ADMIN_SECRET` |
+| `RSI_MAX_CALLS`, `RSI_MAX_DURATION_MS` | Per-generation budget | 60 calls / 8 minutes |
+| `RSI_SANDBOX_DIR`, `RSI_SANDBOX_KEEP` | Sandbox location and retention | `var/rsi/sandbox`, keep 20 |
+| `RSI_OFFLINE` | Skip the genome lookup | Unit tests set it |
+| `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Local model endpoint and name | `127.0.0.1:11434`, `qwen3.5:latest` |
+| `VINTAGE_EMAIL`, `VINTAGE_PASSWORD` | MCP personal tools | Public tools only |
+
+`.env*` is git-ignored. Secrets never reach the client: everything that reads one
+is server-only, and `lib/billing.js` is documented as never importable from a
+client component.
+
+## Quality gates
+
+| Gate | Tool | What it covers |
+|---|---|---|
+| Lint | ESLint (next/core-web-vitals) | 0 errors, 0 warnings |
+| Unit | `node:test` | 84 tests: search filtering/sorting, rate limiter (memory + Redis fallback), wine-name formatting, sommelier context, billing/email guards, RSI genome and gate, i18n key parity |
+| E2E | Playwright | 102 tests in 11 files: navigation, search & URL state, wine detail, auth gates, a11y invariants, image containment, PWA, headers, APIs, moderation, RSI, hardening |
+| CI | GitHub Actions | lint → unit → build, then E2E against the production build |
+
+Playwright reuses your installed Chrome locally (`channel: "chrome"`) and falls back
+to the bundled Chromium on CI, so no browser download is needed for day-to-day work.
+Run everything the way CI does:
+
+```bash
+npm run build && npm run start &   # or let Playwright start it
+npx playwright test
+```
+
+Three guard tests are worth knowing about: `layout.spec.js` fails if a `next/image`
+`fill` image escapes its container (a missing `position: relative` silently makes an
+image cover the viewport), `a11y.spec.js` fails on a page with more than one `h1`,
+an unlabelled control, or an image without an `alt` attribute, and
+`hardening.spec.js` fails if staff routes become crawlable, the home page hotlinks
+an image, or switching to Chinese leaves the headline in English.
+
+The E2E suite adapts to configuration instead of asserting a bare status: the RSI
+endpoints must answer 401 or 503 when the secret is missing, rather than
+specifically 503, because a developer with `.env.local` populated would otherwise
+fail their own build.
+
+## Performance, SEO and safety
+
+- Security headers from `next.config.mjs`: CSP, `X-Content-Type-Options`,
+  `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, HSTS; `x-powered-by` off
+- The service worker is served with `no-cache` and `Service-Worker-Allowed: /`,
+  uses cache version `vs-v2`, only caches same-origin 200 responses, gives
+  navigations an 8-second budget and never registers on localhost (where it would
+  serve stale pages to a developer). `/offline` has a "Try again" button
+- Public APIs are rate limited (`lib/rate-limit.js`): 120/min search,
+  90/min suggestions, 20/min sommelier. Counters live in the process by default;
+  set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to share them across
+  instances (REST pipeline: `INCR` / `PEXPIRE NX` / `PTTL`). A broken shared store
+  degrades to per-process counting, never to a blanket failure
+- `app/sitemap.js` and `app/robots.js` cover pages, wines, regions, vintages and
+  articles; staff and session routes (`/studio`, `/studio/rsi`, `/account`,
+  `/saved`, `/notes`, `/login`, `/register`, `/forgot-password`, `/offline`) are
+  `Disallow`ed and also answer `X-Robots-Tag: noindex` so a shared link cannot get
+  indexed
+- `/feed.xml` serves an RSS 2.0 feed; article pages emit `Article` JSON-LD, wine pages
+  emit `Product` JSON-LD
+- `error.js`, `not-found.js` and per-route skeletons keep failures readable
+- Wine imagery is committed under `public/images/wines/` (8 files, 1.8 MB, credits
+  in that folder), so first paint has no third-party image dependency. One original
+  source had started returning 404 — the wine-glass image on the live site was
+  broken for that reason, not because of a code fault
+- The cookie banner stores the choice in `localStorage`; a consent prompt that
+  reappears after being accepted is a bug, not a reminder
+
+## Internationalisation
+
+`next-intl` reads the `NEXT_LOCALE` cookie and falls back to English. The message
+catalogue in `i18n/messages/` ships six locales with an identical 90-key set —
+`tests/unit/i18n.test.mjs` fails the build if a locale drifts, drops a `{date}`
+placeholder or leaves a value empty.
+
+Navigation, the home page, the footer, the search form and the subscribe form are
+fully translated. Long-form editorial content (article bodies, tasting notes, wine
+names) stays in the original English, and the language menu says so rather than
+implying a complete translation.
+
+## Legal pages
+
+`/terms`, `/privacy` and `/cookies` render from `lib/legal.js`, and the copy
+changes with what the deployment actually does: prices appear only when Stripe is
+configured, mail promises only when an email provider is configured. Operator
+identity comes from `NEXT_PUBLIC_OPERATOR_NAME`, `_ADDRESS`, `_EMAIL` and
+`_JURISDICTION`; while any of those is unset the page renders a bracketed
+placeholder and a warning banner, so a missing legal entity cannot ship quietly.
+
+The pages cover data controller and retention, GDPR rights, the 18+ and
+alcohol-responsibility statement, submission rules for the studio, liability,
+refunds and cancellation, governing law and how terms change. They are written
+for a UK/EU-style consumer site; the jurisdiction variable sets the governing law.
+
+## Roadmap
+
+Ordered by what actually blocks revenue first.
+
+**Blocking revenue (needs operator action, no code left to write)**
+
+1. Stripe keys and a Billing DB secret — then `/membership` starts showing
+   prices and checkout works. Decide currency and VAT treatment at the same time;
+   the catalogue is in GBP while the site is in six languages.
+2. Resend key and sender address — then double opt-in completes and digests can
+   actually go out.
+3. Operator identity variables — otherwise the legal pages keep their warning
+   banner, and those pages are the ones a payment processor reads.
+
+**Should be fixed before growth**
+
+4. Country-of-origin trading terms for WineAPI, or stay on the curated dataset.
+5. Shared rate limiting in production (`UPSTASH_*`). One instance is fine; two
+   make the limiter advisory.
+6. Credential deletion. The SDK has no `deleteUser`, so "delete my account"
+   removes data but not the login. Either raise it upstream or add a manual
+   request flow with an SLA.
+7. Larger RSI evaluation set (or a stronger judge model) before expecting any
+   promotion. 12 cases cannot resolve a 3-point difference.
+8. Real error tracking and a database backup schedule. Logs alone are not
+   observability, and there is currently no restore path.
+
+**Nice to have**
+
+9. Member-visible extras that are easy to justify paying for: cellar export as
+   PDF, one-click wine list generation, vintage comparison charts.
+10. Translating long-form editorial content, not just the chrome.
+11. Publishing the MCP server as a standalone package; it is the cheapest
+    acquisition channel the project has.
+
+## Project structure
+
+```
+app/
+  page.js                  Home
+  search/                  Search with filters
+  wines/                   Review index and [id] detail
+  vintages/                Vintage chart, [year] and Bordeaux guide
+  regions/                 Region index and [slug] detail
+  membership/ login/ register/ forgot-password/ account/
+  saved/ notes/ studio/    Cellar, tasting diary, editorial CMS
+  studio/rsi/              Self-improvement panel
+  sommelier/               Local-model wine assistant
+  articles/[slug]/         Published article detail
+  newsletter/              Confirm and unsubscribe pages
+  data-sources/            Provenance of every catalogue field
+  privacy/ cookies/ terms/ Legal pages linked from the footer
+  offline/                 Service-worker offline fallback
+  feed.xml/                RSS 2.0 route
+  manifest.js              Web app manifest
+  robots.js sitemap.js     Crawler rules and sitemap
+  api/search/              Search endpoint
+  api/suggest/             Type-ahead suggestions
+  api/sommelier/           Streaming Ollama proxy
+  api/billing/             Checkout session + signed webhook
+  api/account/export/      JSON export of the account's own data
+  api/subscribe/           Double opt-in subscription
+  api/monitor/             Web Vitals and error sink
+  api/rsi/                 status, run, rollback, version, preview, feedback
+components/                Header, footer, auth, cellar, notes, studio, sommelier, RSI panel
+hooks/useProfile.js        Membership tier + profile state
+mcp-server/index.mjs       stdio MCP server exposing the site's data and tools
+scripts/import-wines.mjs   CSV → data/imported-wines.mjs
+data/imported-wines.mjs    Imported bottles (empty by default)
+public/images/wines/       Local imagery and credits
+lib/
+  cloud.js                 WorkBuddy Cloud SDK client
+  user-data.js             Cellar, notes, articles, subscriptions, membership
+  billing.js               Stripe REST client, plans, HMAC verification
+  email.js                 Resend client
+  monitor.js               Structured logging with redaction
+  ollama.js                Local Ollama chat client (stream + one-shot)
+  sommelier.js             Shared sommelier prompt and context builder
+  rsi/genome.js            Safety core, policy, canonical hash, validators
+  rsi/loop.js              Baseline → recall → mutate → evaluate → gate → store
+  rsi/scoring.js           Deterministic checks + LLM judge, hard failures
+  rsi/sandbox.js           Budgeted run directory, trace, cleanup
+  rsi/store.js             Database access through SECURITY DEFINER functions
+  rsi/seed.js              Generation 1 genome and the 12 evaluation cases
+  auth-error.js            Auth error message mapping
+  wine-api.js              Live API client + local fallback
+  local-data.js            Curated wines, regions, grapes, vintages, articles
+  locale.js                Locale cookie helper
+  rate-limit.js            Fixed-window limiter, memory or Upstash
+  display.js               Wine title formatting (no duplicated producer names)
+  feed.js                  RSS / sitemap article source
+  legal.js                 Legal page copy
+tests/unit/                node:test suites
+tests/e2e/                 Playwright suites
+i18n/messages/             Translations
+app/member.css             Styles for the member area
+var/rsi/sandbox/           Local RSI run traces (git-ignored)
+```
+
+## Notes
+
+Tasting notes in the bundled fallback dataset are written by the Vintage Searcher editorial panel for demonstration and are not quotations from published critics. The site is independent of JancisRobinson.com; only the layout idiom is borrowed, and the palette (a wine-red accent) is deliberately different from theirs.

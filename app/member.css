@@ -1,0 +1,1123 @@
+/* ============================================================
+   MEMBER AREA — cellar, tasting notes, sommelier, studio
+   Appended as a separate stylesheet so the editorial base stays
+   readable.
+   ============================================================ */
+
+/* ---------------------------- shared bits ---------------------------- */
+
+.button-primary,
+.button-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 22px;
+  border: 1px solid var(--purple);
+  border-radius: 2px;
+  background: var(--purple);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.button-primary:hover {
+  background: var(--purple-dark);
+  border-color: var(--purple-dark);
+}
+
+.button-ghost {
+  background: transparent;
+  color: var(--purple);
+}
+
+.button-ghost:hover {
+  background: var(--purple);
+  color: #fff;
+}
+
+.button-ghost.small,
+.button-primary.small {
+  padding: 8px 14px;
+  font-size: 10px;
+}
+
+.inline-cta {
+  display: inline-block;
+  margin-top: 14px;
+  color: var(--purple);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--purple-line);
+  padding-bottom: 2px;
+}
+
+.inline-cta:hover {
+  border-color: var(--purple);
+}
+
+.gate-block,
+.empty-block {
+  padding: 48px 40px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  text-align: center;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.gate-block h2,
+.empty-block h3 {
+  font-family: var(--serif);
+  font-size: 26px;
+  margin-bottom: 10px;
+}
+
+.gate-block p,
+.empty-block p {
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.7;
+  margin-bottom: 20px;
+}
+
+.gate-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.gate-note,
+.gate-loading {
+  margin-top: 18px;
+  color: var(--grey);
+  font-size: 12px;
+}
+
+/* ----------------------------- save button ---------------------------- */
+
+.save-block {
+  margin-top: 22px;
+}
+
+.save-button {
+  padding: 11px 20px;
+  border: 1px solid var(--purple);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--purple);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.save-button:hover {
+  background: var(--purple);
+  color: #fff;
+}
+
+.save-button.is-saved {
+  background: var(--purple);
+  color: #fff;
+}
+
+.save-button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.save-link {
+  margin-left: 14px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--purple);
+}
+
+.save-message {
+  margin-top: 10px;
+  color: var(--grey);
+  font-size: 12px;
+}
+
+.save-message a {
+  color: var(--purple);
+  font-weight: 700;
+}
+
+/* --------------------------- community notes -------------------------- */
+
+.notes-panel .notes-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.note-form {
+  margin: 18px 0 24px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  background: var(--cream);
+}
+
+.note-form-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.note-form label,
+.studio-editor label {
+  display: block;
+}
+
+.note-form label span,
+.studio-editor label span {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--grey);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.note-form input,
+.studio-editor input,
+.studio-editor select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.note-form textarea,
+.studio-editor textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.7;
+  resize: vertical;
+}
+
+.note-form input:focus,
+.note-form textarea:focus,
+.studio-editor input:focus,
+.studio-editor textarea:focus,
+.studio-editor select:focus,
+.sommelier-form input:focus {
+  outline: none;
+  border-color: var(--purple);
+}
+
+.note-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.note-form-hint {
+  color: var(--grey);
+  font-size: 11px;
+}
+
+.note-message {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--purple);
+  background: var(--purple-soft);
+  color: var(--purple-dark);
+  font-size: 12px;
+}
+
+.note-empty {
+  color: var(--grey);
+  font-size: 13px;
+}
+
+.note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.note-item {
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+
+.note-item:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.note-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+  color: var(--grey);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.note-meta strong {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.note-score {
+  color: var(--purple);
+  font-weight: 700;
+}
+
+.note-item p {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--ink-soft);
+}
+
+/* ------------------------------- cellar ------------------------------- */
+
+.cellar-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--grey);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  flex-wrap: wrap;
+}
+
+.cellar-toolbar-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.cellar-grid,
+.my-note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.cellar-card {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: var(--white);
+}
+
+.cellar-thumb {
+  position: relative;
+  display: block;
+  width: 96px;
+  height: 96px;
+  overflow: hidden;
+  background: var(--paper-deep);
+}
+
+.cellar-thumb img {
+  object-fit: cover;
+}
+
+.cellar-noimage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--purple-line);
+  font-family: var(--serif);
+  font-size: 20px;
+}
+
+.cellar-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cellar-name {
+  font-family: var(--serif);
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.cellar-name:hover {
+  color: var(--purple);
+}
+
+.cellar-producer {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.cellar-meta {
+  display: flex;
+  gap: 14px;
+  margin-top: 4px;
+  color: var(--grey);
+  font-size: 11px;
+}
+
+.cellar-score {
+  color: var(--purple);
+  font-weight: 700;
+}
+
+.cellar-remove {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--grey);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.cellar-remove:hover {
+  border-color: var(--purple);
+  color: var(--purple);
+}
+
+/* ------------------------------ my notes ------------------------------ */
+
+.my-note-item {
+  position: relative;
+  padding: 20px 44px 20px 22px;
+  border: 1px solid var(--line);
+  background: var(--white);
+}
+
+.my-note-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.my-note-wine {
+  font-family: var(--serif);
+  font-size: 17px;
+}
+
+.my-note-wine:hover {
+  color: var(--purple);
+}
+
+.my-note-meta {
+  color: var(--grey);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.my-note-item p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.my-note-remove {
+  position: absolute;
+  top: 18px;
+  right: 16px;
+  border: 0;
+  background: transparent;
+  color: var(--grey);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.my-note-remove:hover {
+  color: var(--purple);
+}
+
+/* ----------------------------- sommelier ------------------------------ */
+
+.sommelier {
+  border: 1px solid var(--line);
+  background: var(--white);
+  padding: 22px;
+}
+
+.sommelier-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--grey);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c9b8c6;
+}
+
+.status-dot.on {
+  background: #2e8b57;
+  box-shadow: 0 0 0 3px rgba(46, 139, 87, 0.14);
+}
+
+.sommelier-context {
+  color: var(--purple);
+  font-weight: 700;
+}
+
+.sommelier-log {
+  height: 420px;
+  overflow-y: auto;
+  padding: 20px 4px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sommelier-empty {
+  margin: auto;
+  text-align: center;
+  max-width: 520px;
+}
+
+.sommelier-empty h3 {
+  font-family: var(--serif);
+  font-size: 22px;
+  margin: 6px 0 18px;
+}
+
+.sommelier-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.sommelier-suggestions button {
+  padding: 9px 16px;
+  border: 1px solid var(--purple-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--purple);
+  font-size: 12px;
+}
+
+.sommelier-suggestions button:hover {
+  background: var(--purple-soft);
+}
+
+.chat-bubble {
+  max-width: 88%;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  background: var(--cream);
+}
+
+.chat-bubble.user {
+  margin-left: auto;
+  border-color: var(--purple-line);
+  background: var(--purple-soft);
+}
+
+.chat-role {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--grey);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Feedback controls sit inside the bubble but read as metadata, not content:
+   small, quiet, and only on answers that actually finished. */
+.chat-feedback {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-family: var(--sans);
+  font-size: 11px;
+  color: var(--grey);
+}
+
+.chat-feedback button {
+  border: 1px solid var(--line);
+  background: var(--white);
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 11px;
+  padding: 3px 9px;
+  cursor: pointer;
+}
+
+.chat-feedback button:hover {
+  border-color: var(--purple);
+  color: var(--purple);
+}
+
+.chat-feedback-thanks {
+  margin: 8px 0 0;
+  font-family: var(--sans);
+  font-size: 11px;
+  color: var(--grey);
+}
+
+.chat-bubble p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+
+.sommelier-error {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-left: 3px solid #a8322d;
+  background: #f8ecea;
+  color: #7a2320;
+  font-size: 12px;
+}
+
+.sommelier-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.sommelier-form input {
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  font-size: 14px;
+}
+
+.sommelier-form button {
+  padding: 0 26px;
+  border: 0;
+  background: var(--purple);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.sommelier-form button:hover {
+  background: var(--purple-dark);
+}
+
+.sommelier-form button:disabled {
+  background: var(--purple-line);
+  cursor: not-allowed;
+}
+
+.sommelier-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 12px;
+  color: var(--grey);
+  font-size: 11px;
+  flex-wrap: wrap;
+}
+
+.sommelier-foot a {
+  color: var(--purple);
+}
+
+.sommelier-upgrade {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 10px;
+}
+
+.sommelier-wine-context {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--grey);
+}
+
+.sommelier-wine-context a {
+  color: var(--purple);
+  font-weight: 700;
+}
+
+/* ------------------------------- studio ------------------------------- */
+
+.studio {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 26px;
+  align-items: start;
+}
+
+.studio-list {
+  border: 1px solid var(--line);
+  background: var(--white);
+  padding: 16px;
+}
+
+.studio-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.studio-list-head h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 16px;
+}
+
+.studio-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.studio-list li button {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: left;
+}
+
+.studio-list li button:hover {
+  background: var(--cream);
+}
+
+.studio-list li.active button {
+  border-color: var(--purple-line);
+  background: var(--purple-soft);
+}
+
+.studio-list li strong {
+  display: block;
+  margin: 6px 0 4px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.studio-list li em {
+  color: var(--grey);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.status-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--paper-deep);
+  color: var(--grey);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.status-pill.published {
+  background: var(--purple);
+  color: #fff;
+}
+
+.status-pill.submitted {
+  background: #f6e7c8;
+  color: #7a4b00;
+}
+
+.studio-review {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--line);
+}
+
+.studio-review h3 {
+  margin: 0 0 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--grey);
+}
+
+.studio-review ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.studio-review li {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.studio-review li strong {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.studio-review li em {
+  font-size: 11px;
+  font-style: normal;
+  color: var(--grey);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.studio-review-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.studio-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--grey);
+}
+
+.studio-editor {
+  padding: 24px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  display: grid;
+  gap: 16px;
+}
+
+.studio-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.studio-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+
+.studio-preview {
+  color: var(--purple);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.studio-delete {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--grey);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.studio-delete:hover {
+  color: #a8322d;
+}
+
+/* ---------------------------- subscription ---------------------------- */
+
+.subscribe-form {
+  margin: 0;
+}
+
+.subscribe-label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--grey);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.subscribe-row {
+  display: flex;
+}
+
+.subscribe-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  font-size: 13px;
+}
+
+.subscribe-form button {
+  padding: 0 20px;
+  border: 1px solid var(--purple);
+  background: var(--purple);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.subscribe-form button:hover {
+  background: var(--purple-dark);
+}
+
+.subscribe-form button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.subscribe-message {
+  margin: 8px 0 0;
+  color: var(--grey);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.subscribe-message.error {
+  color: #a8322d;
+}
+
+.subscribe-form.compact {
+  margin-top: 20px;
+  max-width: 340px;
+}
+
+.subscribe-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 40px;
+  align-items: center;
+  padding: 34px;
+  border: 1px solid var(--line);
+  background: var(--cream);
+}
+
+.subscribe-block h2 {
+  font-family: var(--serif);
+  font-size: 26px;
+  margin: 8px 0 10px;
+}
+
+.subscribe-block p {
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.7;
+  margin: 0;
+}
+
+.live-excerpt {
+  margin: 10px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* ------------------------- account additions -------------------------- */
+
+.account-links {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 26px 0;
+}
+
+.account-links a {
+  display: block;
+  padding: 18px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+
+.account-links a:hover {
+  border-color: var(--purple);
+  transform: translateY(-2px);
+}
+
+.account-links strong {
+  display: block;
+  margin: 6px 0 4px;
+  font-family: var(--serif);
+  font-size: 16px;
+}
+
+.account-links em {
+  color: var(--grey);
+  font-size: 11px;
+  font-style: normal;
+}
+
+/* --------------------------- article detail ---------------------------- */
+
+.article-page {
+  padding-block: 46px 70px;
+  max-width: 760px;
+}
+
+.article-cover {
+  width: 100%;
+  height: auto;
+  margin-bottom: 28px;
+}
+
+.article-lede {
+  font-family: var(--serif);
+  font-size: 19px;
+  line-height: 1.75;
+  color: var(--ink);
+  margin-bottom: 22px;
+}
+
+.article-page p {
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--ink-soft);
+}
+
+.article-footer {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 34px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+/* ------------------------------ responsive ---------------------------- */
+
+@media (max-width: 1100px) {
+  .studio {
+    grid-template-columns: 1fr;
+  }
+
+  .account-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .subscribe-block {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+}
+
+@media (max-width: 820px) {
+  .cellar-card {
+    grid-template-columns: 72px minmax(0, 1fr);
+    grid-template-areas:
+      "thumb info"
+      "actions actions";
+  }
+
+  .cellar-thumb {
+    width: 72px;
+    height: 72px;
+    grid-area: thumb;
+  }
+
+  .cellar-info {
+    grid-area: info;
+  }
+
+  .cellar-remove {
+    grid-area: actions;
+    justify-self: start;
+  }
+
+  .note-form-row,
+  .studio-row {
+    grid-template-columns: 1fr;
+  }
+
+  .sommelier {
+    padding: 16px;
+  }
+
+  .sommelier-log {
+    height: 340px;
+  }
+
+  .sommelier-form {
+    grid-template-columns: 1fr;
+  }
+
+  .sommelier-form button {
+    height: 46px;
+  }
+
+  .account-links {
+    grid-template-columns: 1fr;
+  }
+
+  .subscribe-block {
+    padding: 22px;
+  }
+}
