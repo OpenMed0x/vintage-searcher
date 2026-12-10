@@ -75,7 +75,7 @@ const nextConfig = {
         // Session-only and editorial surfaces stay out of search results even
         // if a crawler ignores robots.txt or arrives through a shared link.
         source:
-          "/:path(account|login|register|forgot-password|saved|notes|offline|studio|studio/rsi)/:rest*",
+          "/:path(account|login|register|forgot-password|saved|notes|offline|studio|studio/rsi|studio/errors)/:rest*",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
     ];

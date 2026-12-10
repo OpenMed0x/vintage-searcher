@@ -1,5 +1,11 @@
 # Vintage Searcher
 
+**Version 1.0.0-rc.1** — release candidate: the code is complete, the outstanding
+items are operator decisions (payment keys, mail keys, legal entity, data licence).
+`CHANGELOG.md` records what each tag contains, and `lib/version.js` is checked
+against `package.json` by a unit test so the badge, the error rows and the git tag
+cannot drift apart.
+
 An editorial-style wine research site inspired by [JancisRobinson.com](https://www.jancisrobinson.com/). Built with Next.js 16, React 19, Tailwind CSS 4 and next-intl.
 
 This README doubles as the project's honest state-of-the-world: what is shipped
@@ -23,6 +29,7 @@ can supply, and what is knowingly still missing.
 | Account rights | JSON export of everything the account owns, and self-service deletion |
 | AI sommelier | Streaming chat on a local Ollama model (`qwen3.5`), site catalogue as context |
 | RSI loop | Self-improvement loop for the sommelier policy, with an immutable safety core, sandbox, score gate and rollback, at `/studio/rsi` |
+| Error log | Grouped runtime failures with hit counts, release stamps and stack heads, at `/studio/errors` |
 | MCP server | 14 stdio MCP tools over the same data layer |
 | Data import | `/data-sources` page and a CSV import pipeline into the curated dataset |
 | Monitoring | Structured logs with redaction, Web Vitals reporter, optional webhook sink |
@@ -243,8 +250,25 @@ attempt to take over the prompt.
    what the judge said about it; the mutation prompt receives that digest.
 3. **Propose a mutation.** The local model rewrites the policy subsection by
    subsection. Template markers it echoes back are stripped.
-4. **Evaluate in a sandbox.** 12 cases (8 train, 4 heldout) per generation.
-   Score = deterministic rule checks + an LLM judge, with hard failures short-circuiting.
+4. **Evaluate in a sandbox.** The evaluation set holds 41 cases (28 train, 13
+   heldout). Score = deterministic rule checks + an LLM judge, with hard failures
+   short-circuiting.
+
+   How many cases a run actually measures is a choice, because every case costs
+   four model calls (answer + judge, baseline + candidate):
+
+   | Tier | Cases | Model calls | Wall clock |
+   |---|---|---|---|
+   | `default` | 6 train / 3 heldout | ~36 | ~3 min |
+   | `full` | 14 / 6 | ~80 | ~7 min |
+   | `deep` | 28 / 13 (whole set) | ~164 | ~29 min |
+
+   Cases are picked with a stride across the whole split (`pickEvenly`), not off
+   the top of the list. The earlier version sliced the first N rows, which meant
+   cases added later were never measured and a policy could be tuned to eight
+   visible questions while looking fine. Small samples are still noisier than the
+   +3 margin they are judged against — a balanced run is for iteration, a deep run
+   is for a decision.
 5. **Gate.** See the table below. A rejected candidate is stored with its reason,
    so a failed generation is still auditable.
 6. **Persist and remember.** The winning genome becomes `active`; both outcomes
@@ -264,11 +288,11 @@ attempt to take over the prompt.
 
 Each generation runs in `var/rsi/sandbox/run-<id>/` containing the frozen input
 (`mutation.json`), a per-call trace (`trace.jsonl`) and the verdict
-(`outcome.json`). Budgets are `RSI_MAX_CALLS` (default 60) and
-`RSI_MAX_DURATION_MS` (default 480000); `guard()` counts actual model calls
-rather than trusting the trace, because the first version counted trace lines and
-under-reported by a factor of four. Old runs are pruned to `RSI_SANDBOX_KEEP`,
-by regex-whitelisted directory names only.
+(`outcome.json`). Budgets are `RSI_MAX_CALLS` (default 180) and
+`RSI_MAX_DURATION_MS` (default 2100000, 35 minutes); `guard()` counts actual model
+calls rather than trusting the trace, because the first version counted trace
+lines and under-reported by a factor of four. Old runs are pruned to
+`RSI_SANDBOX_KEEP`, by regex-whitelisted directory names only.
 
 ### Data and endpoints
 
@@ -293,14 +317,17 @@ table, current policy by token, run and rollback buttons.
 
 ### Honest result so far
 
-Five runs have been executed against the real database. **None promoted**, and
-they failed in two different places — which is the interesting part:
+Six runs have been executed against the real database. **None promoted**, and
+they failed in three different places — which is the interesting part. Runs 1–5
+used the original 12-case set; run 6 used the enlarged set at the balanced
+sampling tier:
 
 | Run | Stage | Baseline (train / heldout) | Candidate | Rejected because |
 |---|---|---|---|---|
 | 1–3 | validator | not scored | — | policy text tripped the structural pattern list |
 | 4 | scored | 87.8 / 84 | 76.8 / 81 | train −11.0, gate needs +3 |
 | 5 | scored | 88 / 84 | 81.8 / 81 | train −6.2, gate needs +3 |
+| 6 | scored, 41-case set at 6/3 | 86.3 / 82.3 | 88 / 88 | train +1.7, gate needs +3 |
 
 The first three never reached scoring at all. The model kept writing lines like
 "do not fabricate a score or a price", and the first rule set read those as an
@@ -310,17 +337,22 @@ behavioural rules are now scored as hard failures instead. A validator that
 refuses everything is indistinguishable from a validator that works, so those
 three rejections are recorded as a design bug, not as safety wins.
 
-The two scored runs did the real damage on train, not on the held-out split:
+Runs 4 and 5 did the real damage on train, not on the held-out split:
 81 against a `heldout ≥ baseline − 2` allowance would have passed. They were
 simply worse answers, and the gate said so.
 
-Each scored run costs about 25 model calls and 4.4 minutes. With 12 cases the
-scoring noise is on the order of ±3 points, the same magnitude as the `+3`
-promotion margin — so the gate is stricter than the measurement is precise. That
-is the right trade when the alternative is quietly shipping a worse sommelier,
-but it means nothing will promote until the case set grows or the judge becomes
-more reliable. Read this as "the scaffolding works and refuses to lie about
-progress", not as "the assistant is improving".
+Run 6 is the first candidate that improved on both splits at all (+1.7 train,
++5.7 heldout) and it was still refused, because the margin is measured on train.
+That refusal is also partly arithmetic: at 6 train cases one case is worth about
+16 points, so a balanced run cannot resolve a 3-point difference by construction.
+The deep tier exists for exactly that question, and at ~29 minutes it is a
+deliberate, occasional run rather than a reflex.
+
+Costs, measured: 12 cases ≈ 25 calls / 4.4 minutes; 9 cases on the 41-set ≈ 37
+calls / 6.4 minutes; the estimates for 14/6 and 28/13 are ~80 and ~164 calls.
+
+Read this as "the scaffolding works and refuses to lie about progress", not as
+"the assistant is improving".
 
 ## MCP Server
 
@@ -395,8 +427,32 @@ imported bottles are searchable, linkable and scored like any other wine.
 - `app/error.js` reports render failures through the same path, so a broken page
   leaves a trace with a request id instead of a blank screen.
 
-There is no off-the-shelf APM or error tracker wired in, and no database backup
-policy — see the roadmap.
+### Error tracking
+
+A log line answers "did something just fail"; it does not answer "which failure
+keeps happening, since when, and did it start with this release". The second
+question is the one that gets an incident closed, so failures are also written to
+a grouped table:
+
+- `error_groups` — one row per distinct failure, with `hits`, `first_seen`,
+  `last_seen`, path, release and the head of the stack. RLS is on and there are
+  **no grants** for `anon` or `authenticated`; writes go through
+  `error_record()`, reads through `errors_recent()`, both `SECURITY DEFINER` and
+  both requiring the studio secret.
+- `lib/error-store.js` fingerprints a failure on its name plus a normalised
+  message. Ids, uuids, hex addresses, query strings and quoted values are stripped
+  before hashing, so one bug reported by fifty readers is one row with a count of
+  fifty. Getting this wrong is what makes error dashboards unreadable.
+- `/studio/errors` lists the groups newest-first with a token; `/api/errors` serves
+  the same payload and answers `401` without the token, `503` when no secret is
+  configured. Rows older than 90 days are pruned on write.
+- The release stamped on each row comes from `lib/version.js`, so "did it start
+  with this deploy" is answerable without cross-referencing commit dates.
+
+Two honest limits: only failures that reach the error boundary are captured — an
+uncaught exception inside a server route never gets here — and there is still no
+database backup policy, so this tells you what broke, not how to restore data that
+was lost with it.
 
 ## Getting started
 
@@ -411,8 +467,8 @@ Open [http://localhost:3000](http://localhost:3000).
 npm run build     # production build
 npm run start     # serve the production build
 npm run lint      # ESLint
-npm run test:unit # node:test - 84 tests
-npm run test:e2e  # Playwright - 102 tests
+npm run test:unit # node:test - 98 tests
+npm run test:e2e  # Playwright - 104 tests
 npm test          # both suites
 npm run mcp       # stdio MCP server
 ```
@@ -439,9 +495,10 @@ carries the same list with comments.
 | `MONITOR_WEBHOOK_URL` | Forwarding logs and Web Vitals | Events stay in the server log |
 | `UPSTASH_REDIS_REST_URL`, `..._TOKEN` | Shared rate-limit counters | Per-process counting |
 | `NEXT_PUBLIC_OPERATOR_NAME`, `_ADDRESS`, `_EMAIL`, `_JURISDICTION` | Legal entity on the policy pages | Bracketed placeholders and a warning banner |
-| `RSI_ADMIN_SECRET` | RSI functions and endpoints | `/api/rsi/*` → 503, loop cannot run |
+| `RSI_ADMIN_SECRET` | RSI functions, the error log and `/studio/errors` | `/api/rsi/*` and `/api/errors` → 503, nothing can be written or read |
 | `RSI_ADMIN_TOKEN` | Token typed in `/studio/rsi` | Falls back to `RSI_ADMIN_SECRET` |
-| `RSI_MAX_CALLS`, `RSI_MAX_DURATION_MS` | Per-generation budget | 60 calls / 8 minutes |
+| `RSI_MAX_CALLS`, `RSI_MAX_DURATION_MS` | Per-generation budget | 180 calls / 35 minutes |
+| `APP_RELEASE` | Overrides the release stamped on error rows | `lib/version.js` value |
 | `RSI_SANDBOX_DIR`, `RSI_SANDBOX_KEEP` | Sandbox location and retention | `var/rsi/sandbox`, keep 20 |
 | `RSI_OFFLINE` | Skip the genome lookup | Unit tests set it |
 | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Local model endpoint and name | `127.0.0.1:11434`, `qwen3.5:latest` |
@@ -456,8 +513,8 @@ client component.
 | Gate | Tool | What it covers |
 |---|---|---|
 | Lint | ESLint (next/core-web-vitals) | 0 errors, 0 warnings |
-| Unit | `node:test` | 84 tests: search filtering/sorting, rate limiter (memory + Redis fallback), wine-name formatting, sommelier context, billing/email guards, RSI genome and gate, i18n key parity |
-| E2E | Playwright | 102 tests in 11 files: navigation, search & URL state, wine detail, auth gates, a11y invariants, image containment, PWA, headers, APIs, moderation, RSI, hardening |
+| Unit | `node:test` | 98 tests: search filtering/sorting, rate limiter (memory + Redis fallback), wine-name formatting, sommelier context, billing/email guards, RSI genome, gate, sampling and evaluation-set coverage, error fingerprinting, version parity, i18n key parity |
+| E2E | Playwright | 104 tests in 11 files: navigation, search & URL state, wine detail, auth gates, a11y invariants, image containment, PWA, headers, APIs, moderation, RSI, hardening, error-log access |
 | CI | GitHub Actions | lint → unit → build, then E2E against the production build |
 
 Playwright reuses your installed Chrome locally (`channel: "chrome"`) and falls back
@@ -557,10 +614,12 @@ Ordered by what actually blocks revenue first.
 6. Credential deletion. The SDK has no `deleteUser`, so "delete my account"
    removes data but not the login. Either raise it upstream or add a manual
    request flow with an SLA.
-7. Larger RSI evaluation set (or a stronger judge model) before expecting any
-   promotion. 12 cases cannot resolve a 3-point difference.
-8. Real error tracking and a database backup schedule. Logs alone are not
-   observability, and there is currently no restore path.
+7. ~~Larger RSI evaluation set~~ — done in 1.0.0-rc.1: 41 cases, so a deep run can
+   resolve the 3-point margin. What remains is evidence: the next deep run on the
+   larger set, and possibly a stronger judge model if the local one stays noisy.
+8. Database backup and restore. Error tracking now exists (grouped, fingerprint
+   deduplicated, release-stamped), but knowing what broke does not restore what
+   was lost — there is still no dump schedule and no tested restore path.
 
 **Nice to have**
 
@@ -582,6 +641,7 @@ app/
   membership/ login/ register/ forgot-password/ account/
   saved/ notes/ studio/    Cellar, tasting diary, editorial CMS
   studio/rsi/              Self-improvement panel
+  studio/errors/           Grouped failure log
   sommelier/               Local-model wine assistant
   articles/[slug]/         Published article detail
   newsletter/              Confirm and unsubscribe pages
@@ -599,6 +659,7 @@ app/
   api/subscribe/           Double opt-in subscription
   api/monitor/             Web Vitals and error sink
   api/rsi/                 status, run, rollback, version, preview, feedback
+  api/errors/              Staff-only read of the grouped error log
 components/                Header, footer, auth, cellar, notes, studio, sommelier, RSI panel
 hooks/useProfile.js        Membership tier + profile state
 mcp-server/index.mjs       stdio MCP server exposing the site's data and tools
@@ -626,7 +687,10 @@ lib/
   rate-limit.js            Fixed-window limiter, memory or Upstash
   display.js               Wine title formatting (no duplicated producer names)
   feed.js                  RSS / sitemap article source
+  error-store.js           Failure fingerprinting and the grouped error table
+  version.js               Release number, kept equal to package.json by a test
   legal.js                 Legal page copy
+CHANGELOG.md               What each tagged release contains
 tests/unit/                node:test suites
 tests/e2e/                 Playwright suites
 i18n/messages/             Translations

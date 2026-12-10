@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { clientKey, rateLimitRequest, tooManyRequests } from "@/lib/rate-limit";
-import { SAMPLE_DEFAULT, SAMPLE_FULL, runGeneration } from "@/lib/rsi/loop";
+import { SAMPLE_DEEP, SAMPLE_DEFAULT, SAMPLE_FULL, runGeneration } from "@/lib/rsi/loop";
 import { RsiNotConfigured, rsiConfigured } from "@/lib/rsi/store";
 
 export const runtime = "nodejs";
@@ -26,12 +26,13 @@ function tokenMatches(provided) {
 }
 
 function readSample(value) {
+  if (value === "deep") return SAMPLE_DEEP;
   if (value === "full") return SAMPLE_FULL;
   if (value === "default" || value === undefined || value === null) return SAMPLE_DEFAULT;
   if (typeof value === "object") {
     return {
-      train: Math.max(1, Math.min(12, Number(value.train) || SAMPLE_DEFAULT.train)),
-      heldout: Math.max(0, Math.min(6, Number(value.heldout) || SAMPLE_DEFAULT.heldout)),
+      train: Math.max(1, Math.min(SAMPLE_DEEP.train, Number(value.train) || SAMPLE_DEFAULT.train)),
+      heldout: Math.max(0, Math.min(SAMPLE_DEEP.heldout, Number(value.heldout) || SAMPLE_DEFAULT.heldout)),
     };
   }
   return SAMPLE_DEFAULT;

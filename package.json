@@ -1,6 +1,6 @@
 {
   "name": "vintage-searcher",
-  "version": "0.1.0",
+  "version": "1.0.0-rc.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -29,5 +29,8 @@
     "eslint": "^9",
     "eslint-config-next": "16.3.5",
     "tailwindcss": "^4"
+  },
+  "engines": {
+    "node": ">=20.9"
   }
 }

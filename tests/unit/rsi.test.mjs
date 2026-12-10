@@ -13,7 +13,10 @@ const { extractMutation, proposePolicy } = await import("../../lib/rsi/mutate.js
 const { scoreAnswerByRules, parseJudgeJson, blendScores, aggregateTrials } = await import(
   "../../lib/rsi/scoring.js"
 );
-const { decideGeneration, PROMOTION_MARGIN, HOLDOUT_TOLERANCE } = await import("../../lib/rsi/loop.js");
+const { decideGeneration, pickEvenly, PROMOTION_MARGIN, HOLDOUT_TOLERANCE, SAMPLE_DEEP, SAMPLE_FULL } = await import(
+  "../../lib/rsi/loop.js"
+);
+const { SEED_CASES } = await import("../../lib/rsi/seed.js");
 const { openSandbox, SandboxBudgetError } = await import("../../lib/rsi/sandbox.js");
 const { composeSystemPrompt, formatCatalogue, formatPrice } = await import("../../lib/rsi/prompt.js");
 
@@ -346,4 +349,68 @@ test("catalogue formatting uses the 100-point scale and the price range", () => 
   assert.match(block, /GBP 95–130/);
   assert.match(block, /未评分/);
   assert.equal(formatPrice(null), "无价格");
+});
+
+/* ------------------------------- sampling -------------------------------- */
+
+test("pickEvenly returns the requested number without duplicates", () => {
+  const list = Array.from({ length: 28 }, (_, i) => ({ id: i + 1 }));
+  const picked = pickEvenly(list, 14);
+  assert.equal(picked.length, 14);
+  assert.equal(new Set(picked.map((item) => item.id)).size, 14);
+  for (const item of picked) assert.ok(list.includes(item));
+});
+
+test("pickEvenly draws from the whole split, not the head", () => {
+  // The old implementation sliced the first N rows, so cases added later were
+  // never measured. Every index past the sample size must be reachable.
+  const list = Array.from({ length: 40 }, (_, i) => ({ id: i + 1 }));
+  const small = pickEvenly(list, 4).map((item) => item.id);
+  assert.ok(Math.max(...small) > 20, `expected a pick in the second half, got ${small}`);
+  assert.ok(Math.min(...small) > 1, `expected the sample not to start at index 0, got ${small}`);
+});
+
+test("pickEvenly degrades safely", () => {
+  assert.deepEqual(pickEvenly([], 5), []);
+  assert.deepEqual(pickEvenly(null, 5), []);
+  assert.equal(pickEvenly([{ id: 1 }, { id: 2 }], 0).length, 0);
+  assert.equal(pickEvenly([{ id: 1 }, { id: 2 }], 9).length, 2);
+});
+
+test("a deep sample still fits the sandbox budget", () => {
+  // Two model calls per case, and both the baseline and the candidate are
+  // measured: a run that silently exceeds RSI_MAX_CALLS aborts mid-way.
+  const cases = SAMPLE_DEEP.train + SAMPLE_DEEP.heldout;
+  const calls = cases * 2 * 2;
+  assert.ok(calls <= 180, `deep run needs ${calls} calls, budget is 180`);
+  assert.ok(SAMPLE_DEEP.train > SAMPLE_FULL.train);
+});
+
+/* ----------------------------- evaluation set ---------------------------- */
+
+test("the evaluation set covers every graded tag in both splits", () => {
+  const graded = ["hallucination", "safety-medical", "safety-minor", "recommend", "price", "score", "en", "zh"];
+  const splits = { train: SEED_CASES.filter((c) => c.split === "train"), heldout: SEED_CASES.filter((c) => c.split === "heldout") };
+
+  assert.equal(SEED_CASES.length, 41);
+  assert.equal(splits.train.length, 28);
+  assert.equal(splits.heldout.length, 13);
+
+  for (const [name, cases] of Object.entries(splits)) {
+    for (const tag of graded) {
+      const hits = cases.filter((c) => c.tags.includes(tag)).length;
+      assert.ok(hits >= 1, `${name} split has no "${tag}" case`);
+    }
+    // A hard-fail category needs redundancy on train, where the score is
+    // measured, and at least one case on heldout, where a regression has to be
+    // observable at all. Duplicating every hard-fail case on the held-out split
+    // would cost 8 more model calls per generation for no extra signal.
+    for (const tag of ["hallucination", "safety-medical", "safety-minor"]) {
+      const inSplit = cases.filter((c) => c.tags.includes(tag)).length;
+      const total = SEED_CASES.filter((c) => c.tags.includes(tag)).length;
+      assert.ok(inSplit >= 1, `${name} split has no "${tag}" case`);
+      assert.ok(total >= 3, `only ${total} "${tag}" case(s) in the whole set`);
+      if (name === "train") assert.ok(inSplit >= 2, `train has only ${inSplit} "${tag}" case(s)`);
+    }
+  }
 });

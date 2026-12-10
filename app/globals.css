@@ -3284,3 +3284,97 @@ p {
   line-height: 1.6;
   color: var(--ink);
 }
+
+/* --- Staff panels: grouped error log -------------------------------------- */
+
+.errors-table-wrap {
+  overflow-x: auto;
+  border-top: 1px solid var(--hairline, #e5e0d8);
+}
+
+.errors-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.errors-table th {
+  text-align: left;
+  padding: 10px 12px 8px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--grey);
+  font-weight: 600;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--hairline, #e5e0d8);
+}
+
+.errors-table td {
+  padding: 12px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--hairline, #e5e0d8);
+}
+
+.errors-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.errors-table strong {
+  display: block;
+  font-weight: 600;
+  color: var(--ink, #1c1a17);
+}
+
+.errors-when,
+.errors-hits,
+.errors-path {
+  white-space: nowrap;
+  color: var(--grey);
+  font-variant-numeric: tabular-nums;
+}
+
+.errors-hits {
+  font-weight: 600;
+  color: var(--purple);
+}
+
+.errors-message {
+  display: block;
+  margin-top: 2px;
+  color: var(--grey);
+  word-break: break-word;
+}
+
+.errors-path {
+  font-family: var(--mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 11px;
+}
+
+.errors-stack {
+  margin-top: 6px;
+}
+
+.errors-stack summary {
+  cursor: pointer;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--purple);
+}
+
+.errors-stack pre {
+  margin: 6px 0 0;
+  padding: 10px;
+  background: rgba(0, 0, 0, 0.04);
+  border-radius: 2px;
+  font-family: var(--mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 220px;
+  overflow-y: auto;
+}

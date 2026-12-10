@@ -10,8 +10,9 @@ import { useRouter } from "next/navigation";
 // decoration.
 
 const SAMPLE_LABEL = {
-  default: "Balanced (4 train / 2 held-out)",
-  full: "Full set (8 train / 4 held-out)",
+  default: "Balanced (6 train / 3 held-out, ~3 min)",
+  full: "Full (14 train / 6 held-out, ~7 min)",
+  deep: "Deep (28 train / 13 held-out, ~29 min)",
 };
 
 function delta(candidate, baseline) {
@@ -220,7 +221,9 @@ export default function RsiPanel({ state, configured, loadError }) {
         <p className="rsi-muted">
           The loop re-measures the incumbent, recalls past lessons, reflects on the worst cases,
           mutates only the policy half, then benchmarks the candidate on the same frozen inputs. It
-          promotes only if train improves by 3 or more and held-out drops by no more than 2.
+          promotes only if train improves by 3 or more and held-out drops by no more than 2. With 41
+          cases a deep run settles a 3-point difference; the smaller samples are cheaper to iterate on
+          but noisier than the margin they are judged against.
         </p>
         <div className="rsi-controls">
           <label>

@@ -1,11 +1,12 @@
 import { clientKey, rateLimitRequest } from "@/lib/rate-limit";
+import { recordError } from "@/lib/error-store";
 import { reportError, reportVital } from "@/lib/monitor";
 
 export const dynamic = "force-dynamic";
 
 // Vitals are best-effort telemetry: a burst must never turn into a 429 the page
 // has to handle. Errors are capped harder because a render loop can otherwise
-// flood the log.
+// flood both the log and the error table.
 const VITAL_LIMIT = 600;
 const ERROR_LIMIT = 60;
 const WINDOW_MS = 60_000;
@@ -33,13 +34,28 @@ export async function POST(request) {
     const limit = await rateLimitRequest(clientKey(request, "error"), ERROR_LIMIT, WINDOW_MS);
     if (!limit.ok) return new Response(null, { status: 204 });
 
+    const path = typeof body.path === "string" ? body.path.slice(0, 160) : undefined;
     const error = new Error(String(body.message || "client error"));
     error.name = String(body.name || "ClientError");
+
     await reportError(error, {
       scope: "page",
-      path: typeof body.path === "string" ? body.path.slice(0, 160) : undefined,
+      path,
       digest: typeof body.digest === "string" ? body.digest : undefined,
     });
+
+    // The log line is the raw event; this is the grouped one. They answer
+    // different questions ("what just happened" vs "which bug keeps happening"),
+    // and neither is allowed to fail the beacon — the caller is a page that has
+    // already broken.
+    await recordError({
+      name: error.name,
+      message: error.message,
+      path,
+      scope: "page",
+      stack: typeof body.stack === "string" ? body.stack : undefined,
+    });
+
     return new Response(null, { status: 204 });
   }
 

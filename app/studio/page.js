@@ -22,6 +22,10 @@ export default function StudioPage() {
             <a href="/studio/rsi">Recursive self-improvement →</a> — how the AI
             sommelier&rsquo;s own policy is measured and revised.
           </p>
+          <p>
+            <a href="/studio/errors">Error log →</a> — which failures are still
+            happening, how often, and since which release.
+          </p>
         </div>
       </section>
 
