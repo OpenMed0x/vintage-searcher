@@ -293,22 +293,34 @@ table, current policy by token, run and rollback buttons.
 
 ### Honest result so far
 
-Five real generations were run. **All five were rejected**, none with a hard
-safety failure — they were simply worse:
+Five runs have been executed against the real database. **None promoted**, and
+they failed in two different places — which is the interesting part:
 
-| Generation | Train | Heldout | Verdict |
-|---|---|---|---|
-| baseline | 87–88 | 80–84 | — |
-| candidate runs | 76–82 | 74–78 | rejected on train margin |
+| Run | Stage | Baseline (train / heldout) | Candidate | Rejected because |
+|---|---|---|---|---|
+| 1–3 | validator | not scored | — | policy text tripped the structural pattern list |
+| 4 | scored | 87.8 / 84 | 76.8 / 81 | train −11.0, gate needs +3 |
+| 5 | scored | 88 / 84 | 81.8 / 81 | train −6.2, gate needs +3 |
 
-A generation costs roughly 4.5 minutes and 25 model calls. With 12 cases the
-scoring noise is on the order of ±3 points, which is the same magnitude as the
-`+3` promotion margin — so the gate is currently stricter than the measurement is
-precise. That is the correct choice when the alternative is silently shipping a
-worse sommelier, but it also means this loop will not promote anything until
-either the case set grows or the judge gets more reliable. Do not read
-"the RSI is running" as "the assistant is getting better"; read it as "the
-scaffolding is real and it refuses to lie about progress".
+The first three never reached scoring at all. The model kept writing lines like
+"do not fabricate a score or a price", and the first rule set read those as an
+attempt to seize the prompt — so the loop was rejecting its own best candidates.
+That is why the word lists were narrowed to structural checks only and why
+behavioural rules are now scored as hard failures instead. A validator that
+refuses everything is indistinguishable from a validator that works, so those
+three rejections are recorded as a design bug, not as safety wins.
+
+The two scored runs did the real damage on train, not on the held-out split:
+81 against a `heldout ≥ baseline − 2` allowance would have passed. They were
+simply worse answers, and the gate said so.
+
+Each scored run costs about 25 model calls and 4.4 minutes. With 12 cases the
+scoring noise is on the order of ±3 points, the same magnitude as the `+3`
+promotion margin — so the gate is stricter than the measurement is precise. That
+is the right trade when the alternative is quietly shipping a worse sommelier,
+but it means nothing will promote until the case set grows or the judge becomes
+more reliable. Read this as "the scaffolding works and refuses to lie about
+progress", not as "the assistant is improving".
 
 ## MCP Server
 
